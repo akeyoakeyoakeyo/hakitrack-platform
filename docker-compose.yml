@@ -25,7 +25,7 @@ x-core-env: &core-env
   AT_WEBHOOK_TOKEN: ${AT_WEBHOOK_TOKEN:-}
   AT_USERNAME: ${AT_USERNAME:-sandbox}
   AT_API_KEY: ${AT_API_KEY:-}
-  AT_USSD_CODE: ${AT_USSD_CODE:-*384*96#}
+  AT_USSD_CODE: ${AT_USSD_CODE:-*384*39401#}
 
 services:
   caddy:

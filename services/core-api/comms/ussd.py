@@ -1,5 +1,5 @@
 """
-USSD session handler for *384*96# (SC-04). Strictly <= 160 characters per screen.
+USSD session handler for *384*39401# (SC-04). Strictly <= 160 characters per screen.
 
 Africa's Talking sends the whole path in `text` ("1*28491029"), so the handler is a pure function
 of (phone, text): it replays the path through a small state machine. National ID attempts are

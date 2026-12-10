@@ -216,7 +216,7 @@ HAKITRACK = {
     "ANTHROPIC_API_KEY": os.getenv("ANTHROPIC_API_KEY", ""),
     "AT_USERNAME": os.getenv("AT_USERNAME", "sandbox"),
     "AT_API_KEY": os.getenv("AT_API_KEY", ""),
-    "AT_USSD_CODE": os.getenv("AT_USSD_CODE", "*384*96#"),
+    "AT_USSD_CODE": os.getenv("AT_USSD_CODE", "*384*39401#"),
     # FR: default advocate response window (administrator-configurable in SRS).
     "AI_WORKER_URL": os.getenv("AI_WORKER_URL", "http://ai-worker:8001"),
     "PUBLIC_BASE_URL": os.getenv("PUBLIC_BASE_URL", "http://localhost"),

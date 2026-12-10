@@ -26,7 +26,7 @@ BASE = Path(__file__).parent
 CLERK_ROLES = ("CLERK", "ADMIN")
 COUNSEL_ROLES = ("STATE_COUNSEL", "HEAD_OF_SECTION")
 ANALYST_ROLES = ("ADMIN", "HEAD_OF_SECTION")
-USSD_CODE = os.getenv("AT_USSD_CODE", "*384*96#")
+USSD_CODE = os.getenv("AT_USSD_CODE", "*384*39401#")
 
 app = FastAPI(title="HakiTrack web-portal")
 app.add_middleware(SessionMiddleware, secret_key=os.getenv("SESSION_SECRET", "dev-only-change-me"), same_site="lax",
