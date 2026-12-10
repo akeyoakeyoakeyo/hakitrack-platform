@@ -12,7 +12,10 @@ from core import views as v
 def health(request):
     with connection.cursor() as cur:
         cur.execute("SELECT 1")
-    return JsonResponse({"service": "core-api", "status": "ok"})
+    from django.conf import settings
+
+    return JsonResponse({"service": "core-api", "status": "ok", "storage": settings.STORAGE_BACKEND,
+                         "storage_degraded": settings.STORAGE_BACKEND != settings.STORAGE_BACKEND_REQUESTED})
 
 
 api = [

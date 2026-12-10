@@ -116,9 +116,39 @@ MEDIA_ROOT = BASE_DIR / "media" / "vault"  # used when STORAGE_BACKEND=filesyste
 
 # MinIO (S3-compatible) write-once object vault. file_overwrite=False means an existing
 # key is never replaced: a colliding name gets a new suffix instead.
-STORAGE_BACKEND = os.getenv("STORAGE_BACKEND", "s3")  # "s3" | "filesystem"
-MINIO_ENDPOINT_URL = os.getenv("MINIO_ENDPOINT_URL", "http://minio:9000")
+STORAGE_BACKEND = os.getenv("STORAGE_BACKEND", "s3")  # requested: "s3" | "filesystem"
+STORAGE_FALLBACK = env_bool("STORAGE_FALLBACK", True)
+MINIO_ENDPOINT_URL = os.getenv("MINIO_ENDPOINT_URL", "http://seaweedfs:9000")
 MINIO_BUCKET = os.getenv("MINIO_BUCKET", "hakitrack-vault")
+
+
+def _s3_reachable(url: str, attempts: int = 2, timeout: float = 1.5) -> bool:
+    """Cheap TCP probe at startup (not a credentials check)."""
+    import socket
+    import time
+    from urllib.parse import urlparse
+
+    u = urlparse(url)
+    for i in range(attempts):
+        try:
+            with socket.create_connection((u.hostname, u.port or (443 if u.scheme == "https" else 80)), timeout=timeout):
+                return True
+        except OSError:
+            if i + 1 < attempts:
+                time.sleep(0.5)
+    return False
+
+
+# Effective backend. Falling back is loud on purpose: files written to the filesystem are NOT copied to S3
+# later, and each process decides at its own startup. /api/health/ reports the active backend.
+STORAGE_BACKEND_REQUESTED = STORAGE_BACKEND
+if STORAGE_BACKEND == "s3" and STORAGE_FALLBACK and not _s3_reachable(MINIO_ENDPOINT_URL):
+    import logging
+
+    logging.getLogger("hakitrack.storage").warning(
+        "S3 vault %s unreachable: falling back to filesystem storage at %s", MINIO_ENDPOINT_URL, MEDIA_ROOT
+    )
+    STORAGE_BACKEND = "filesystem"
 
 if STORAGE_BACKEND == "s3":
     _default_storage = {
