@@ -1,0 +1,8 @@
+fastapi>=0.115
+uvicorn[standard]>=0.30
+pydantic>=2.8
+celery[redis]>=5.4
+redis>=5.0
+httpx>=0.27
+pytest>=8.0
+# Heavy ML deps (PaddleOCR, Presidio, bge-m3, anthropic) are added by Dev 2 behind MOCK_LLM=false.

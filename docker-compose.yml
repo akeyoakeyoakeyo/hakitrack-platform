@@ -1,0 +1,145 @@
+name: hakitrack
+
+x-core-env: &core-env
+  DEBUG: ${DEBUG:-True}
+  SECRET_KEY: ${SECRET_KEY:-django-insecure-hakitrack-dev-only-change-me}
+  ALLOWED_HOSTS: ${ALLOWED_HOSTS:-*}
+  CSRF_TRUSTED_ORIGINS: ${CSRF_TRUSTED_ORIGINS:-http://localhost,http://localhost:8000}
+  POSTGRES_DB: ${POSTGRES_DB:-hakitrack}
+  POSTGRES_USER: ${POSTGRES_USER:-hakitrack}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hakitrack}
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: "5432"
+  CELERY_BROKER_URL: redis://redis:6379/0
+  STORAGE_BACKEND: ${STORAGE_BACKEND:-s3}
+  MINIO_ENDPOINT_URL: http://minio:9000
+  MINIO_BUCKET: ${MINIO_BUCKET:-hakitrack-vault}
+  MINIO_ROOT_USER: ${MINIO_ROOT_USER:-hakitrack}
+  MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-hakitrack-minio-secret}
+  EMAIL_HOST: mailpit
+  EMAIL_PORT: "1025"
+  AI_WORKER_URL: http://ai-worker:8001
+  AT_USERNAME: ${AT_USERNAME:-sandbox}
+  AT_API_KEY: ${AT_API_KEY:-}
+  AT_USSD_CODE: ${AT_USSD_CODE:-*384*96#}
+
+services:
+  caddy:
+    image: caddy:2-alpine
+    ports:
+      - "${CADDY_PORT:-80}:80"
+    volumes:
+      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on: [core-api, ai-worker, web-portal]
+    restart: unless-stopped
+
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-hakitrack}
+      POSTGRES_USER: ${POSTGRES_USER:-hakitrack}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-hakitrack}
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+    restart: unless-stopped
+
+  minio:
+    image: minio/minio:latest
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-hakitrack}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-hakitrack-minio-secret}
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - miniodata:/data
+    restart: unless-stopped
+
+  # One-shot: creates the evidence bucket (kept private; no anonymous access).
+  minio-init:
+    image: minio/mc:latest
+    depends_on: [minio]
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-hakitrack}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-hakitrack-minio-secret}
+      MINIO_BUCKET: ${MINIO_BUCKET:-hakitrack-vault}
+    entrypoint: >
+      /bin/sh -c "
+      until mc alias set local http://minio:9000 $$MINIO_ROOT_USER $$MINIO_ROOT_PASSWORD; do sleep 1; done;
+      mc mb --ignore-existing local/$$MINIO_BUCKET;
+      mc anonymous set none local/$$MINIO_BUCKET;
+      echo bucket-ready"
+    restart: "no"
+
+  redis:
+    image: redis:7-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+    restart: unless-stopped
+
+  core-api:
+    build: ./services/core-api
+    environment: *core-env
+    ports:
+      - "8000:8000"
+    depends_on:
+      postgres: {condition: service_healthy}
+      redis: {condition: service_healthy}
+      minio-init: {condition: service_completed_successfully}
+      mailpit: {condition: service_started}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8000/api/health/')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  ai-worker:
+    build: ./services/ai-worker
+    environment:
+      MOCK_LLM: ${MOCK_LLM:-true}
+      AI_PROVIDER: ${AI_PROVIDER:-anthropic}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      CELERY_BROKER_URL: redis://redis:6379/0
+    ports:
+      - "8001:8001"
+    depends_on:
+      redis: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://localhost:8001/healthz')"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+    restart: unless-stopped
+
+  web-portal:
+    build: ./services/web-portal
+    environment:
+      CORE_API_URL: http://core-api:8000
+      AI_WORKER_URL: http://ai-worker:8001
+    ports:
+      - "8002:8002"
+    restart: unless-stopped
+
+volumes:
+  pgdata:
+  miniodata:
