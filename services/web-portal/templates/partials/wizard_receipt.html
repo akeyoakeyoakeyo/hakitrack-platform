@@ -1,0 +1,6 @@
+<div class="text-center py-6" data-testid="receipt">
+  <h2 class="text-xl font-bold mb-2">{{ t('received_title') }}</h2>
+  <p class="text-sm text-slate-600">{{ t('tracking_code') }}</p>
+  <p class="text-3xl font-mono font-bold tracking-wider my-3 select-all" data-testid="tracking-code">{{ tracking_code }}</p>
+  <p class="text-sm">{{ t('keep_code', ussd=ussd) }}</p><p class="text-sm text-slate-600 mt-1">{{ t('sms_sent') }}</p>
+  <a class="inline-block mt-5 rounded-lg bg-emerald-700 text-white px-5 py-3 font-semibold" href="/tracking/lookup/">{{ t('track_case') }}</a></div>

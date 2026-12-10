@@ -1,0 +1,4 @@
+{% extends "base.html" %}{% block title %}{{ t('analytics') }}{% endblock %}{% block content %}
+<div class="flex items-center justify-between mb-3"><h1 class="text-xl font-bold">{{ t('analytics') }} <span class="text-sm font-normal text-slate-500">SC-14</span></h1>
+ <select name="range" hx-get="/analytics/gap-metrics/" hx-target="#metrics-grid" class="border rounded p-2">{% for r in ranges %}<option {{ 'selected' if r == m.range }}>{{ r }}</option>{% endfor %}</select></div>
+<div id="metrics-grid">{% include "partials/metrics_grid.html" %}</div>{% endblock %}

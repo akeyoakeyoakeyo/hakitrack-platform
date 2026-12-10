@@ -1,0 +1,16 @@
+<div data-testid="metrics">
+<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-4">
+ {% for label, val in [('Received', m.headline.received), ('Disposed', m.headline.disposed), ('Pending (all time)', m.headline.pending), ('Clearance rate', ('%.0f%%'|format(m.headline.clearance_rate * 100)) if m.headline.clearance_rate is not none else 'n/a')] %}
+ <div class="bg-white border rounded-lg p-3"><p class="text-xs text-slate-500">{{ label }}</p><p class="text-2xl font-bold">{{ val }}</p></div>{% endfor %}</div>
+<div class="grid lg:grid-cols-2 gap-4">
+ <section class="bg-white border rounded-lg p-3"><h2 class="font-semibold mb-2">Median days in each stage</h2>
+  {% for state, days in m.stage_median_days.items() %}<div class="flex items-center gap-2 text-sm mb-1"><span class="w-40 shrink-0">{{ state.replace('_',' ').title() }}</span>
+   <div class="flex-1 bg-slate-100 rounded h-4"><div class="bg-emerald-600 h-4 rounded" style="width: {{ ((days or 0) / max_days * 100)|round }}%"></div></div><span class="w-14 text-right">{{ days if days is not none else '-' }} d</span></div>{% else %}<p class="text-sm text-slate-500">No transitions yet.</p>{% endfor %}</section>
+ <section class="bg-white border rounded-lg p-3"><h2 class="font-semibold mb-2">AI override rate</h2>
+  <p class="text-3xl font-bold">{{ ('%.0f%%'|format(m.ai_override.override_rate * 100)) if m.ai_override.override_rate is not none else 'n/a' }}</p>
+  <p class="text-sm text-slate-600">{{ m.ai_override.overrides }} overrides in {{ m.ai_override.decisions }} reviewed decisions. {{ m.ai_override.manual_assessment_cases }} case(s) needed manual assessment.</p>
+  <h2 class="font-semibold mt-4 mb-1">Overdue responses</h2>
+  <ul class="text-sm">{% for o in m.overdue %}<li>&#9888; {{ o.reference }} - {{ o.advocate }} - {{ o.days_overdue }} d overdue</li>{% else %}<li class="text-slate-500">None</li>{% endfor %}</ul></section></div>
+<h2 class="font-semibold mt-4 mb-2">The seven gaps</h2>
+<div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">{% for key, g in m.gaps.items() %}<div class="bg-white border rounded-lg p-3 text-sm"><p class="font-semibold">{{ key.replace('_', ' ', 1).replace('_',' ') }}</p><p class="text-slate-600 mb-1">{{ g.label }}</p>
+ {% for k, v in g.items() if k != 'label' %}<p>{{ k.replace('_',' ') }}: <b>{{ v if v is not none else 'n/a' }}</b></p>{% endfor %}</div>{% endfor %}</div></div>

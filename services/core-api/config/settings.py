@@ -42,6 +42,7 @@ INSTALLED_APPS = [
     "django.contrib.messages",
     "django.contrib.staticfiles",
     "rest_framework",
+    "rest_framework.authtoken",
     # HakiTrack
     "core",
     "ai_engine",
@@ -115,9 +116,39 @@ MEDIA_ROOT = BASE_DIR / "media" / "vault"  # used when STORAGE_BACKEND=filesyste
 
 # MinIO (S3-compatible) write-once object vault. file_overwrite=False means an existing
 # key is never replaced: a colliding name gets a new suffix instead.
-STORAGE_BACKEND = os.getenv("STORAGE_BACKEND", "s3")  # "s3" | "filesystem"
-MINIO_ENDPOINT_URL = os.getenv("MINIO_ENDPOINT_URL", "http://minio:9000")
+STORAGE_BACKEND = os.getenv("STORAGE_BACKEND", "s3")  # requested: "s3" | "filesystem"
+STORAGE_FALLBACK = env_bool("STORAGE_FALLBACK", True)
+MINIO_ENDPOINT_URL = os.getenv("MINIO_ENDPOINT_URL", "http://seaweedfs:9000")
 MINIO_BUCKET = os.getenv("MINIO_BUCKET", "hakitrack-vault")
+
+
+def _s3_reachable(url: str, attempts: int = 2, timeout: float = 1.5) -> bool:
+    """Cheap TCP probe at startup (not a credentials check)."""
+    import socket
+    import time
+    from urllib.parse import urlparse
+
+    u = urlparse(url)
+    for i in range(attempts):
+        try:
+            with socket.create_connection((u.hostname, u.port or (443 if u.scheme == "https" else 80)), timeout=timeout):
+                return True
+        except OSError:
+            if i + 1 < attempts:
+                time.sleep(0.5)
+    return False
+
+
+# Effective backend. Falling back is loud on purpose: files written to the filesystem are NOT copied to S3
+# later, and each process decides at its own startup. /api/health/ reports the active backend.
+STORAGE_BACKEND_REQUESTED = STORAGE_BACKEND
+if STORAGE_BACKEND == "s3" and STORAGE_FALLBACK and not _s3_reachable(MINIO_ENDPOINT_URL):
+    import logging
+
+    logging.getLogger("hakitrack.storage").warning(
+        "S3 vault %s unreachable: falling back to filesystem storage at %s", MINIO_ENDPOINT_URL, MEDIA_ROOT
+    )
+    STORAGE_BACKEND = "filesystem"
 
 if STORAGE_BACKEND == "s3":
     _default_storage = {
@@ -156,7 +187,28 @@ CELERY_BROKER_URL = os.getenv("CELERY_BROKER_URL", "redis://redis:6379/0")
 CELERY_RESULT_BACKEND = os.getenv("CELERY_RESULT_BACKEND", CELERY_BROKER_URL)
 CELERY_TIMEZONE = "UTC"
 CELERY_TASK_ALWAYS_EAGER = env_bool("CELERY_TASK_ALWAYS_EAGER", False)
-CELERY_BEAT_SCHEDULE: dict = {}  # statutory SLA timers (T-7/T-2/T+0/T+1/T+7) are registered here
+CELERY_BEAT_SCHEDULE = {
+    # Statutory SLA timers (FR-WF-03/04): scan NOTICE_ISSUED cases every 15 minutes.
+    "scan-response-deadlines": {"task": "core.scan_response_deadlines", "schedule": 15 * 60},
+}
+
+# --- Cache (Redis; OTPs and USSD attempt counters) -------------------------------------------
+if os.getenv("CACHE_BACKEND", "redis") == "locmem":
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.locmem.LocMemCache"}}
+else:
+    CACHES = {"default": {"BACKEND": "django.core.cache.backends.redis.RedisCache", "LOCATION": CELERY_BROKER_URL}}
+
+# --- REST framework ------------------------------------------------------------------------
+REST_FRAMEWORK = {
+    "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.TokenAuthentication"],
+    "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
+    "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"],
+    "DEFAULT_PARSER_CLASSES": [
+        "rest_framework.parsers.JSONParser", "rest_framework.parsers.MultiPartParser", "rest_framework.parsers.FormParser",
+    ],
+    "EXCEPTION_HANDLER": "core.errors.exception_handler",
+    "UNAUTHENTICATED_USER": "django.contrib.auth.models.AnonymousUser",
+}
 
 # --- HakiTrack domain settings --------------------------------------------------
 HAKITRACK = {
@@ -167,6 +219,14 @@ HAKITRACK = {
     "AT_USSD_CODE": os.getenv("AT_USSD_CODE", "*384*96#"),
     # FR: default advocate response window (administrator-configurable in SRS).
     "AI_WORKER_URL": os.getenv("AI_WORKER_URL", "http://ai-worker:8001"),
+    "PUBLIC_BASE_URL": os.getenv("PUBLIC_BASE_URL", "http://localhost"),
+    "AT_WEBHOOK_TOKEN": os.getenv("AT_WEBHOOK_TOKEN", ""),
+    # FR-WF-03/04 defaults (editable): reminders T-7/T-2, officer escalation T+1, head of section T+7.
+    "REMINDER_DAYS": (7, 2),
+    "ESCALATE_OFFICER_DAYS": 1,
+    "ESCALATE_HOS_DAYS": 7,
+    "UPLOAD_LINK_TTL_DAYS": 14,
+    "MAX_UPLOAD_BYTES": 10 * 1024 * 1024,
     "RESPONSE_WINDOW_DAYS": int(os.getenv("RESPONSE_WINDOW_DAYS", "14")),
     # Advocates Act Cap 16 s.53(6) summary reimbursement ceiling.
     "S53_6_CEILING_KES": 100_000,

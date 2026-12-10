@@ -1,0 +1,8 @@
+{% extends "base.html" %}{% block title %}{{ t('counsel_queue') }}{% endblock %}{% block content %}
+<h1 class="text-xl font-bold mb-3">{{ t('counsel_queue') }} <span class="text-sm font-normal text-slate-500">SC-08</span></h1>
+<div class="flex flex-wrap gap-2 mb-3 text-sm">
+  {% for label, val in [('All','all'),('New','new'),('Awaiting review','review'),('Awaiting response','awaiting'),('Overdue','overdue')] %}
+  <button class="px-3 py-1.5 rounded-full border {{ 'bg-emerald-700 text-white' if tab == val else 'bg-white' }}" hx-get="/desk/counsel/queue/?tab={{ val }}" hx-target="#counsel-worklist">{{ label }}</button>{% endfor %}
+  <select class="border rounded px-2" hx-get="/desk/counsel/queue/?tab={{ tab }}" hx-target="#counsel-worklist" name="urgency"><option value="">Any urgency</option>{% for u in ['CRITICAL','HIGH','MEDIUM','LOW'] %}<option {{ 'selected' if urgency == u }}>{{ u }}</option>{% endfor %}</select>
+</div>
+<div id="counsel-worklist">{% include "partials/counsel_table.html" %}</div>{% endblock %}

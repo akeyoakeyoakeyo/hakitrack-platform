@@ -1,0 +1,4 @@
+<div role="alert" class="rounded-lg border border-red-300 bg-red-50 text-red-900 p-3 my-2" data-testid="error-box">
+  <p class="font-semibold">&#10060; {{ t('error') }}</p><p>{{ message }}</p>
+  {% if error and error.body.guard_failed %}<p class="text-xs mt-1 text-red-700">{{ error.body.guard_failed }}: {{ error.body.current_state }} &rarr; {{ error.body.attempted_state }}</p>{% endif %}
+</div>

@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}{{ t('staff_login') }}{% endblock %}{% block content %}
+<div class="max-w-sm mx-auto"><h1 class="text-xl font-bold mb-3">{{ t('staff_login') }}</h1>
+  {% if failed %}<div class="rounded bg-red-50 border border-red-300 text-red-900 p-2 mb-3" role="alert">{{ message or t('bad_login') }}</div>{% endif %}
+  <form method="post" action="/desk/login/" class="bg-white border rounded-lg p-3 space-y-3"><input type="hidden" name="next" value="{{ next }}">
+    <label class="block"><span class="text-sm">{{ t('email') }}</span><input type="email" name="email" required class="mt-1 w-full border rounded-lg p-3"></label>
+    <label class="block"><span class="text-sm">{{ t('password') }}</span><input type="password" name="password" required class="mt-1 w-full border rounded-lg p-3"></label>
+    <button class="w-full rounded-lg bg-emerald-700 text-white py-3 font-semibold">{{ t('sign_in') }}</button></form></div>{% endblock %}

@@ -1,0 +1,2 @@
+<div id="audit-health-badge" data-testid="audit-badge" class="mb-3 rounded-lg border-2 p-3 font-semibold {{ 'border-emerald-500 bg-emerald-50 text-emerald-900' if res.ok else 'border-red-500 bg-red-50 text-red-900' }}">
+{% if res.ok %}&#10004; Chain intact - {{ res.entries }} entries verified{% else %}&#10060; Chain BROKEN at entry #{{ res.first_bad_seq_id }} ({{ res.entries }} entries){% endif %}</div>

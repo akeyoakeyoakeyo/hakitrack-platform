@@ -1,0 +1,2 @@
+<div class="rounded-lg border border-emerald-300 bg-emerald-50 p-3" data-testid="upload-result"><p class="font-semibold">{{ t('upload_done') }}</p>
+{% if result.complete %}<p>{{ t('upload_complete') }}</p>{% endif %}<p class="text-sm text-slate-600">{{ result.added|join(', ') }}</p></div>

@@ -1,0 +1,11 @@
+{% extends "base.html" %}{% block content %}
+<div class="max-w-md mx-auto text-center py-6">
+  <h1 class="text-2xl font-bold mb-2">{{ t('app_name') }}</h1>
+  <p class="text-slate-600 mb-6">{{ t('home_lead') }}</p>
+  <div class="grid gap-3">
+    <a class="block rounded-xl bg-emerald-700 text-white py-4 text-lg font-semibold" href="/intake/wizard/">{{ t('file_complaint') }}</a>
+    <a class="block rounded-xl bg-white border py-4 text-lg font-semibold" href="/tracking/lookup/">{{ t('track_case') }}</a>
+    <a class="block rounded-xl bg-white border py-4 text-lg font-semibold" href="/verify/letter/">{{ t('verify_letter') }}</a>
+  </div>
+  <p class="mt-6 text-sm text-slate-500">USSD: {{ ussd }}</p>
+</div>{% endblock %}

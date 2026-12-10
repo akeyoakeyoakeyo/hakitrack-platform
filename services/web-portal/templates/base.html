@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="{{ lang }}">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}{{ t('app_name') }}{% endblock %} - {{ t('app_name') }}</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/htmx.org@2.0.4"></script>
+<script defer src="https://unpkg.com/alpinejs@3.14.8/dist/cdn.min.js"></script>
+<script>
+  // HTMX ignores 4xx by default; our error envelopes are HTML fragments the user must see.
+  document.addEventListener("htmx:beforeSwap", e => { if ([401,403,409,422,429].includes(e.detail.xhr.status)) { e.detail.shouldSwap = true; e.detail.isError = false; } });
+</script>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+<div role="note" class="bg-amber-100 border-b border-amber-300 text-amber-900 text-xs sm:text-sm px-3 py-2 text-center font-medium" data-testid="synthetic-banner">&#9888; {{ t('banner') }}</div>
+<header class="bg-white border-b">
+  <div class="max-w-5xl mx-auto px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
+    <a href="/" class="font-bold text-lg text-emerald-800">{{ t('app_name') }} <span class="hidden sm:inline text-sm font-normal text-slate-500">{{ t('tagline') }}</span></a>
+    <nav class="flex items-center gap-3 text-sm">
+      {% if user %}
+        <span class="text-slate-500 hidden sm:inline">{{ user.name }} ({{ user.role or 'admin' }})</span>
+        {% if user.role in ('CLERK','ADMIN') or user.is_superuser %}<a class="underline" href="/desk/clerk/queue/">{{ t('clerk_queue') }}</a>{% endif %}
+        {% if user.role in ('STATE_COUNSEL','HEAD_OF_SECTION') or user.is_superuser %}<a class="underline" href="/desk/counsel/queue/">{{ t('counsel_queue') }}</a>{% endif %}
+        {% if user.role in ('ADMIN','HEAD_OF_SECTION') or user.is_superuser %}<a class="underline" href="/analytics/gap-metrics/">{{ t('analytics') }}</a>{% endif %}
+        {% if user.is_superuser or user.role == 'ADMIN' %}<a class="underline" href="/audit/verify-chain/">{{ t('audit') }}</a>{% endif %}
+        <form method="post" action="/desk/logout/" class="inline"><button class="underline">{{ t('logout') }}</button></form>
+      {% else %}
+        <a class="underline" href="/desk/login/">{{ t('staff_login') }}</a>
+      {% endif %}
+      <a data-testid="lang-toggle" class="px-3 py-1.5 rounded-full border border-emerald-700 text-emerald-800 font-medium min-h-[36px]" href="/lang/{{ 'en' if lang == 'sw' else 'sw' }}/?next={{ request.url.path }}">{{ t('lang_toggle') }}</a>
+    </nav>
+  </div>
+</header>
+<main class="max-w-5xl mx-auto px-3 py-4">{% block content %}{% endblock %}</main>
+</body></html>
