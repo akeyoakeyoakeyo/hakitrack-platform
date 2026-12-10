@@ -1,0 +1,21 @@
+{% extends "base.html" %}{% block title %}Registration{% endblock %}{% block content %}
+{% set c = d.case %}
+<div x-data="{viewer: '{{ '/desk/exhibit/' ~ d.exhibits[0].id ~ '/' if d.exhibits else '' }}'}">
+<h1 class="text-xl font-bold mb-1">Register {{ c.tracking_code }}</h1><p class="text-sm text-slate-500 mb-3">{{ d.complainant.name }} vs {{ d.advocate.name }} ({{ d.advocate.lsk_no }})</p>
+{% if d.duplicates %}<div class="rounded border border-amber-400 bg-amber-50 p-2 mb-3" role="alert">&#9888; Possible duplicate: {% for x in d.duplicates %}{{ x.reference }} ({{ x.state }}){% if not loop.last %}, {% endif %}{% endfor %}</div>{% endif %}
+<div class="grid lg:grid-cols-2 gap-4">
+ <section class="bg-white border rounded-lg p-3"><h2 class="font-semibold mb-2">Exhibits</h2>
+  <div class="flex flex-wrap gap-2 mb-2">{% for e in d.exhibits %}<button type="button" class="px-3 py-1 border rounded" @click="viewer='/desk/exhibit/{{ e.id }}/'">{{ e.exhibit_no }}</button>{% endfor %}</div>
+  <iframe :src="viewer" title="Exhibit viewer" class="w-full h-[480px] border rounded bg-slate-100"></iframe></section>
+ <section class="bg-white border rounded-lg p-3"><h2 class="font-semibold mb-2">Extracted fields (OCR)</h2>
+  <p class="text-sm mb-2">Stated amount: <b>KSh {{ c.amount_kes or '-' }}</b></p>
+  {% for e in d.exhibits %}<div class="border rounded p-2 mb-2 {{ 'border-red-400 bg-red-50' if e.extraction and e.extraction.mismatch else '' }}">
+    <p class="font-medium">{{ e.exhibit_no }} <span class="text-slate-500 text-sm">{{ e.artifact_type }}</span>{% if e.extraction and e.extraction.mismatch %} <span class="text-red-800">&#9888; amount disagrees with claim</span>{% endif %}</p>
+    {% if e.extraction and e.extraction.fields %}<dl class="text-sm grid grid-cols-2 gap-x-2">{% for k, v in e.extraction.fields.items() %}<dt class="text-slate-500">{{ k }}</dt><dd>{{ v if v is not none else '-' }}</dd>{% endfor %}</dl>
+    {% else %}<p class="text-sm text-slate-500">No extraction. Confirming registration records manual confirmation.</p>{% endif %}</div>{% endfor %}
+  <form hx-post="/desk/clerk/verify/{{ c.id }}/" hx-target="#reg-result" class="space-y-2 mt-3">
+    <label class="block text-sm">Verified amount (KSh)<input name="verified_amount" inputmode="decimal" value="{{ c.amount_kes or '' }}" class="mt-1 w-full border rounded p-2"></label>
+    <button class="w-full rounded bg-emerald-700 text-white py-3 font-semibold">Confirm and register</button></form>
+  <form hx-post="/desk/clerk/request-docs/{{ c.id }}/" hx-target="#reg-result" class="mt-2 flex gap-2"><input name="reason" value="Fee agreement or demand letter needed" class="flex-1 border rounded p-2 text-sm"><button class="border rounded px-3">Request documents</button></form>
+  <div id="reg-result" class="mt-3"></div></section>
+</div></div>{% endblock %}

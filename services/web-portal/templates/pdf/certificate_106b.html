@@ -1,0 +1,16 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">{% include "_style.html" %}</head><body>
+<div class="banner">SYNTHETIC DATA - prototype template; wording requires legal review before any real use</div>
+<h1>CERTIFICATE UNDER SECTION 106B OF THE EVIDENCE ACT (CAP 80)</h1><div class="sub">Electronic record produced by HakiTrack, Advocates Complaints Commission</div>
+<table class="meta">
+<tr><td>Case reference:</td><td><b>{{ letter.acc_reference }}</b></td></tr><tr><td>Certificate no.:</td><td>{{ letter.verify_code }}</td></tr><tr><td>Issued:</td><td>{{ issued }}</td></tr></table>
+<p>I, <b>{{ letter.signed_by }}</b>, State Counsel, being a person responsible for the operation of the HakiTrack case management system, certify that:</p>
+<ol>
+<li>The electronic records listed below were produced by a computer used regularly to store and process information for the activities of the Commission.</li>
+<li>Throughout the relevant period the computer was operating properly, and the information reproduced was fed into it in the ordinary course of those activities.</li>
+<li>Each record was stored write-once in the evidence vault and identified by the SHA-256 hash shown, computed when it was received and re-verified on retrieval.</li>
+</ol>
+<table class="ex"><tr><th>Exhibit</th><th>Type</th><th>Received</th><th>SHA-256</th></tr>
+{% for e in exhibits %}<tr><td>{{ e.exhibit_no }}</td><td>{{ e.type }}</td><td>{{ e.uploaded }}</td><td>{{ e.sha256 }}</td></tr>{% endfor %}</table>
+<div class="sig">________________________<br>{{ letter.signed_by }}<br>State Counsel</div>
+<div class="stamp"><img src="{{ qr }}" alt="QR"><div><b>Verify this certificate</b><br>Code: {{ letter.verify_code }}<br>{{ verify_url }}<br>Content SHA-256:<br>{{ letter.content_sha256 }}</div></div>
+</body></html>

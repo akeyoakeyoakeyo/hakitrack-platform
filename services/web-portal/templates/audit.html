@@ -1,0 +1,5 @@
+{% extends "base.html" %}{% block title %}{{ t('audit') }}{% endblock %}{% block content %}
+<div class="max-w-lg mx-auto"><h1 class="text-xl font-bold mb-2">{{ t('audit') }} <span class="text-sm font-normal text-slate-500">SC-16</span></h1>
+<p class="text-sm text-slate-600 mb-3">Walks the SHA-256 hash chain of the append-only audit ledger and reports the first broken link.</p>
+<div id="audit-health-badge" class="mb-3 text-slate-500">Not yet checked.</div>
+<button hx-post="/audit/verify-chain/" hx-target="#audit-health-badge" hx-swap="outerHTML" class="rounded bg-emerald-700 text-white px-4 py-3 font-semibold">Verify chain now</button></div>{% endblock %}

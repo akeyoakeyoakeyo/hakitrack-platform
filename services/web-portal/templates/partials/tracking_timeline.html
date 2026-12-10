@@ -1,0 +1,7 @@
+<div class="bg-white border rounded-lg p-3" data-testid="timeline">
+  <p class="text-sm text-slate-500">{{ tl.acc_reference or tl.tracking_code }}</p>
+  <p class="text-lg font-bold">{{ tl.state_label }}</p>
+  <p class="mt-2"><span class="font-semibold">{{ t('next_step') }}:</span> {{ tl.next_step }}</p>
+  {% if tl.response_due_at_utc %}<p class="text-sm mt-1">{{ t('due_date') }}: <b>{{ tl.response_due_at_utc[:10] }}</b></p>{% endif %}
+  <h3 class="font-semibold mt-3 mb-1">{{ t('timeline') }}</h3>
+  <ol class="border-l-2 border-emerald-600 pl-3 space-y-1 text-sm">{% for e in tl.timeline %}<li><b>{{ e.label }}</b> <span class="text-slate-500">{{ e.at_utc[:16].replace('T',' ') }} UTC</span></li>{% endfor %}</ol></div>

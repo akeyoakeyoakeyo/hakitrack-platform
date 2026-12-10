@@ -1,0 +1,3 @@
+<div class="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm" data-testid="decision-receipt">Case moved to <b>{{ res.state }}</b>.
+{% if res.verify_code %}<br>Letter code <span class="font-mono">{{ res.verify_code }}</span><br><span class="font-mono text-xs break-all">PDF SHA-256 {{ res.pdf_sha256 }}</span>{% endif %}
+<a class="underline block mt-1" href="javascript:location.reload()">Reload case</a></div>

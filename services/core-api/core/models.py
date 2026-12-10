@@ -169,6 +169,9 @@ class Case(models.Model):
     amount_kes = models.DecimalField(max_digits=14, decimal_places=2, null=True, blank=True)
     is_synthetic = models.BooleanField(default=True, help_text="Enforced by LLM guard (FR-AI-11)")
     response_due_at_utc = models.DateTimeField(null=True, blank=True)
+    # One-time SMS link for the complainant's missing-document upload page (SC-02).
+    upload_token = models.CharField(max_length=64, unique=True, null=True, blank=True)
+    upload_token_expires_at_utc = models.DateTimeField(null=True, blank=True)
     created_at_utc = models.DateTimeField(default=timezone.now)
     updated_at_utc = models.DateTimeField(auto_now=True)
 
@@ -215,11 +218,22 @@ def evidence_upload_path(instance: "EvidenceArtifact", filename: str) -> str:
     return f"exhibits/{instance.case_id}/{instance.exhibit_no}_{filename}"
 
 
+class ArtifactType(models.TextChoices):
+    MPESA_STATEMENT = "MPESA_STATEMENT", "M-Pesa statement / SMS"
+    BANK_STATEMENT = "BANK_STATEMENT", "Bank statement"
+    ADVOCATE_FEE_NOTE = "ADVOCATE_FEE_NOTE", "Advocate fee note"
+    ENGAGEMENT_LETTER = "ENGAGEMENT_LETTER", "Letter of engagement / instructions"
+    DEMAND_LETTER = "DEMAND_LETTER", "Written demand"
+    ADVOCATE_RESPONSE = "ADVOCATE_RESPONSE", "Advocate response attachment"
+    OTHER = "OTHER", "Other"
+
+
 class EvidenceArtifact(models.Model):
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     case = models.ForeignKey(Case, on_delete=models.CASCADE, related_name="artifacts")
     exhibit_no = models.CharField(max_length=10, help_text="Stable exhibit number, EV-001... (FR-EVD-03)")
     party_tag = models.CharField(max_length=16, choices=PartyTag.choices, default=PartyTag.COMPLAINANT)
+    artifact_type = models.CharField(max_length=24, choices=ArtifactType.choices, default=ArtifactType.OTHER)
     description = models.CharField(max_length=200, blank=True)
     file = models.FileField(upload_to=evidence_upload_path)
     original_filename = models.CharField(max_length=255, blank=True)
@@ -237,15 +251,18 @@ class EvidenceArtifact(models.Model):
 
     @staticmethod
     def next_exhibit_no(case: Case) -> str:
-        return f"EV-{case.artifacts.count() + 1:03d}"
+        """Sequential EV-001... Callers must hold a lock on the case row (see core.storage)."""
+        numbers = [int(n[3:]) for n in case.artifacts.values_list("exhibit_no", flat=True) if n[3:].isdigit()]
+        return f"EV-{max(numbers, default=0) + 1:03d}"
 
     def save(self, *args, **kwargs):
         if self._state.adding:
             if not self.exhibit_no:
                 self.exhibit_no = self.next_exhibit_no(self.case)
             if self.file:
-                self.size_bytes = self.file.size
-                self.sha256_hash = sha256_of_filefield(self.file)
+                self.size_bytes = self.size_bytes or self.file.size
+                # core.storage pre-computes the hash while streaming the upload; compute only if absent.
+                self.sha256_hash = self.sha256_hash or sha256_of_filefield(self.file)
                 self.original_filename = self.original_filename or self.file.name
         elif EvidenceArtifact.objects.filter(pk=self.pk).exclude(sha256_hash=self.sha256_hash).exists():
             raise ValueError("Evidence artifacts are write-once; the stored hash cannot change.")
@@ -401,6 +418,9 @@ class NoticeAndLetter(models.Model):
     template_version = models.CharField(max_length=20, default="v1")
     verify_code = models.CharField(max_length=20, unique=True, default=generate_verify_code)
     pdf_file = models.FileField(upload_to=letter_upload_path, null=True, blank=True)
+    # content_sha256 = hash of the canonical letter payload; it is printed on the PDF and in the QR
+    # link (a file cannot contain its own hash). pdf_sha256 = hash of the stored file itself.
+    content_sha256 = models.CharField(max_length=64, blank=True)
     pdf_sha256 = models.CharField(max_length=64, blank=True)
     issued_at_utc = models.DateTimeField(null=True, blank=True)
 
@@ -436,6 +456,7 @@ class AdvocateResponse(models.Model):
     receipt_hash = models.CharField(max_length=64, blank=True)
     submitted_at_utc = models.DateTimeField(null=True, blank=True)
     extension_requested = models.BooleanField(default=False)
+    extension_reason = models.TextField(blank=True)
     extension_granted_until = models.DateTimeField(null=True, blank=True)
 
     def __str__(self) -> str:

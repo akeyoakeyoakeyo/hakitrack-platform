@@ -11,6 +11,11 @@
 		reverse_proxy core-api:8000
 	}
 
+	# Africa's Talking delivery-receipt and USSD webhooks post to /notifications/* (core-api).
+	handle /notifications/* {
+		reverse_proxy core-api:8000
+	}
+
 	# Service B: ai-worker. The /ai prefix is stripped, so /ai/api/v1/triage -> ai-worker /api/v1/triage.
 	handle_path /ai/* {
 		reverse_proxy ai-worker:8001

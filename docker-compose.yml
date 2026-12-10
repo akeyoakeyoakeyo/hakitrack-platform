@@ -19,6 +19,9 @@ x-core-env: &core-env
   EMAIL_HOST: mailpit
   EMAIL_PORT: "1025"
   AI_WORKER_URL: http://ai-worker:8001
+  PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost}
+  SEED_DEMO: ${SEED_DEMO:-true}
+  AT_WEBHOOK_TOKEN: ${AT_WEBHOOK_TOKEN:-}
   AT_USERNAME: ${AT_USERNAME:-sandbox}
   AT_API_KEY: ${AT_API_KEY:-}
   AT_USSD_CODE: ${AT_USSD_CODE:-*384*96#}
@@ -99,7 +102,7 @@ services:
     build: ./services/core-api
     environment: *core-env
     ports:
-      - "8000:8000"
+      - "${CORE_API_PORT:-8000}:8000"
     depends_on:
       postgres: {condition: service_healthy}
       redis: {condition: service_healthy}
@@ -121,7 +124,7 @@ services:
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       CELERY_BROKER_URL: redis://redis:6379/0
     ports:
-      - "8001:8001"
+      - "${AI_WORKER_PORT:-8001}:8001"
     depends_on:
       redis: {condition: service_healthy}
     healthcheck:
@@ -136,8 +139,12 @@ services:
     environment:
       CORE_API_URL: http://core-api:8000
       AI_WORKER_URL: http://ai-worker:8001
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost}
+      SESSION_SECRET: ${SECRET_KEY:-django-insecure-hakitrack-dev-only-change-me}
+    depends_on:
+      core-api: {condition: service_healthy}
     ports:
-      - "8002:8002"
+      - "${WEB_PORTAL_PORT:-8002}:8002"
     restart: unless-stopped
 
 volumes:

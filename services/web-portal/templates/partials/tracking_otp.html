@@ -1,0 +1,6 @@
+<p class="text-sm text-slate-600 mb-2">{{ t('otp_sent') }}</p>
+{% if debug_otp %}<p class="text-xs rounded bg-amber-50 border border-amber-300 p-2 mb-2" data-testid="debug-otp">{{ t('demo_code') }} <b class="font-mono">{{ debug_otp }}</b></p>{% endif %}
+<form hx-post="/tracking/lookup/" hx-target="#tracking-timeline" class="bg-white border rounded-lg p-3 space-y-3">
+  <input type="hidden" name="reference" value="{{ reference }}">
+  <label class="block"><span class="text-sm">{{ t('otp') }}</span><input name="otp" inputmode="numeric" maxlength="6" required class="mt-1 w-full border rounded-lg p-3 text-xl tracking-widest"></label>
+  <button class="w-full rounded-lg bg-emerald-700 text-white py-3 font-semibold min-h-[48px]">{{ t('view_status') }}</button></form>

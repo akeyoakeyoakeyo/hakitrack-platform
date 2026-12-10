@@ -1,0 +1,7 @@
+<div class="overflow-x-auto bg-white border rounded-lg"><table class="w-full text-sm">
+<thead class="bg-slate-100 text-left"><tr><th class="p-2">Tracking</th><th>Advocate</th><th>Category</th><th>Amount</th><th>State</th><th>Flags</th><th>Age</th><th></th></tr></thead><tbody>
+{% for r in rows %}<tr id="case-row-{{ r.id }}" class="border-t"><td class="p-2 font-mono">{{ r.tracking_code }}</td><td>{{ r.advocate }}</td><td>{{ r.category_label }}</td>
+<td>{{ r.amount_kes or '-' }}</td><td>{{ r.state_label }}</td>
+<td>{% if r.mismatch %}<span class="px-2 py-0.5 rounded bg-red-100 text-red-800">&#9888; OCR mismatch</span>{% endif %}{% if r.duplicates %} <span class="px-2 py-0.5 rounded bg-amber-100 text-amber-800">Possible duplicate</span>{% endif %}{% if r.repeat_respondent %} <span class="px-2 py-0.5 rounded bg-orange-100 text-orange-800">Repeat respondent</span>{% endif %}</td>
+<td>{{ r.age_days }}d</td><td class="p-2"><a class="underline text-emerald-800" href="/desk/clerk/verify/{{ r.id }}/">Review</a></td></tr>
+{% else %}<tr><td class="p-4 text-slate-500" colspan="8">Nothing waiting.</td></tr>{% endfor %}</tbody></table></div>

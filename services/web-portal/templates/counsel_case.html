@@ -1,0 +1,85 @@
+{% extends "base.html" %}{% block title %}{{ d.case.acc_reference or d.case.tracking_code }}{% endblock %}{% block content %}
+{% set c = d.case %}{% set tr = d.triage %}
+<div x-data="{viewer: '', overrideOpen: false, approveOpen: false, hasPdf: false, withdrawn: false}">
+<div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+  <h1 class="text-xl font-bold">{{ c.acc_reference or c.tracking_code }} <span class="text-sm font-normal px-2 py-0.5 rounded bg-slate-200">{{ c.state_label }}</span></h1>
+  {% if d.advocate.prior_open_count %}<span class="px-3 py-1 rounded-full bg-orange-100 text-orange-900 font-medium" data-testid="repeat-badge">&#9888; Repeat respondent: {{ d.advocate.prior_open_count }} open prior complaint(s), {{ d.advocate.prior_findings_count }} finding(s)</span>{% endif %}
+</div>
+<div class="grid lg:grid-cols-2 gap-4">
+<!-- LEFT: evidence + PII -->
+<section class="space-y-3">
+  <div class="bg-white border rounded-lg p-3"><div class="flex items-center justify-between mb-2"><h2 class="font-semibold">Complaint</h2>
+    <div class="text-xs flex border rounded overflow-hidden" role="group" aria-label="PII view"><a class="px-2 py-1 {{ 'bg-slate-800 text-white' if c.pii_mode == 'redacted' }}" href="?pii=redacted">Redacted</a>
+    <a class="px-2 py-1 {{ 'bg-red-700 text-white' if c.pii_mode == 'raw' }}" href="?pii=raw" onclick="return confirm('Showing raw personal data. This view is audit-logged. Continue?')">Raw PII (logged)</a></div></div>
+    <p class="text-sm"><b>{{ d.complainant.name }}</b> {{ d.complainant.phone }} vs <b>{{ d.advocate.name }}</b> ({{ d.advocate.lsk_no }}) {{ d.advocate.firm or '' }}</p>
+    <p class="text-sm mt-2 whitespace-pre-line">{{ c.narrative }}</p><p class="text-sm mt-2">{{ c.category_label }} - KSh {{ c.amount_kes or '-' }}</p></div>
+  <div class="bg-white border rounded-lg p-3"><h2 class="font-semibold mb-2">Exhibits (chain of custody)</h2>
+    <ul class="space-y-1 text-sm">{% for e in d.exhibits %}<li class="flex items-center justify-between gap-2"><span><b>{{ e.exhibit_no }}</b> {{ e.artifact_type }} <span class="text-slate-500">{{ e.party_tag }}</span><br><span class="font-mono text-[10px] text-slate-500 break-all">SHA-256 {{ e.sha256 }}</span></span>
+      <button type="button" class="px-3 py-1 border rounded" @click="viewer='/desk/exhibit/{{ e.id }}/'">View</button></li>{% endfor %}</ul>
+    <iframe x-show="viewer" x-cloak :src="viewer" title="Exhibit viewer" class="w-full h-[420px] border rounded mt-2"></iframe></div>
+</section>
+<!-- RIGHT: AI brief + decisions -->
+<section class="space-y-3">
+  <div class="bg-white border-2 border-indigo-300 rounded-lg p-3" id="ai-brief-panel" data-testid="ai-brief">
+    <p class="text-xs font-semibold uppercase text-indigo-800">&#129302; {{ t('synthetic_ai') }}</p>
+    {% if tr %}<p class="text-xs text-slate-600 mb-2">Model: {{ tr.model_name }} | confidence {{ '%.0f'|format(tr.confidence * 100) }}% | harm score {{ tr.harm_score }}/100{% if tr.harm %} | urgency {{ tr.harm.urgency_tier }}{% endif %}</p>
+      {% if tr.requires_manual_assessment %}<p class="rounded bg-amber-50 border border-amber-300 p-2 text-sm mb-2">&#9888; Manual assessment required.{% if tr.error %} AI unavailable: {{ tr.error }}{% endif %}</p>{% endif %}
+      <ol class="list-decimal pl-5 space-y-1 text-sm">{% for s in tr.sentences %}<li>{{ s.text }}
+        {% if s.exhibit_id %}<button type="button" class="ml-1 text-xs underline text-indigo-800" @click="viewer='/desk/exhibit/{{ s.exhibit_id }}/#page={{ s.page_number or 1 }}'">[{{ s.exhibit_ref }}{% if s.page_number %} p.{{ s.page_number }}{% endif %}]</button>{% endif %}
+        {% if s.citation_chunk_id %}<details class="inline"><summary class="inline cursor-pointer text-xs underline text-indigo-800">[{{ s.citation_chunk_id }}]</summary>
+          {% for ch in tr.cited if ch.chunk_id == s.citation_chunk_id %}<span class="block text-xs bg-slate-50 border rounded p-1 mt-1">{{ ch.instrument }} {{ ch.section_ref }}: {{ ch.text }}</span>{% endfor %}</details>{% endif %}</li>{% endfor %}</ol>
+      {% if tr.reconciliation %}<p class="text-sm mt-2">Amount check: {{ 'matches' if tr.reconciliation.claim_matches_ocr else 'DISCREPANCY' }}; within s.53(6) ceiling: {{ 'yes' if tr.reconciliation.within_s53_6_ceiling else 'no' }}.</p>{% endif %}
+      {% if tr.completeness and tr.completeness.missing_critical_documents %}<p class="text-sm">Missing: {{ tr.completeness.missing_critical_documents|join(', ') }}</p>{% endif %}
+      <p class="text-sm mt-2"><b>Suggested route:</b> {{ routes.get(tr.recommended_route, tr.recommended_route or 'none') }}{% if tr.guard_stripped_count %} <span class="text-amber-800">({{ tr.guard_stripped_count }} unverified citation(s) removed)</span>{% endif %}</p>
+    {% else %}<p class="text-sm text-slate-500">AI triage has not completed yet.</p>{% endif %}
+    {% if c.state == 'PENDING_REVIEW' %}<div class="flex flex-wrap gap-2 mt-3 border-t pt-3">
+      <button class="rounded bg-emerald-700 text-white px-4 py-2" hx-post="/desk/counsel/accept/{{ c.id }}/" hx-target="#action-result">Accept</button>
+      <button class="rounded border px-4 py-2" @click="overrideOpen = true">Edit / override</button>
+      <button class="rounded bg-indigo-700 text-white px-4 py-2" @click="approveOpen = true" data-testid="open-approve">Approve notice to show cause</button></div>{% endif %}
+    <div id="action-result"></div>
+  </div>
+
+  {% if d.extension_request %}<div class="bg-white border border-amber-300 rounded-lg p-3"><p class="font-semibold">Extension requested by advocate</p><p class="text-sm">{{ d.extension_request.reason }}</p>
+    <form hx-post="/desk/counsel/extension/{{ c.id }}/" hx-target="#action-result" class="flex gap-2 mt-2 text-sm"><input type="hidden" name="grant" value="1"><input name="days" value="7" class="w-16 border rounded p-1"><input name="reason" placeholder="Reason" class="flex-1 border rounded p-1"><button class="rounded bg-emerald-700 text-white px-3">Grant</button></form>
+    <form hx-post="/desk/counsel/extension/{{ c.id }}/" hx-target="#action-result" class="mt-1"><input type="hidden" name="grant" value=""><button class="text-sm underline">Decline</button></form></div>{% endif %}
+
+  {% if c.state in ('RESPONSE_RECEIVED','INVESTIGATION','MEDIATION','PENDING_REVIEW') %}
+  <div class="bg-white border rounded-lg p-3"><h2 class="font-semibold mb-2">Move case</h2><form hx-post="/desk/counsel/advance/{{ c.id }}/" hx-target="#action-result" class="flex flex-wrap gap-2 text-sm">
+    <input name="reason" placeholder="Reason" class="flex-1 min-w-[10rem] border rounded p-2">
+    {% for s in ['INVESTIGATION','MEDIATION','AWAITING_DOCUMENTS'] if s in d.available_transitions %}<button name="to_state" value="{{ s }}" class="border rounded px-3 py-2">{{ s.replace('_',' ').title() }}</button>{% endfor %}</form></div>{% endif %}
+
+  <div class="bg-white border rounded-lg p-3"><h2 class="font-semibold mb-1">Decision <span class="text-xs font-normal text-slate-500">SC-11</span></h2>
+    <p class="text-xs text-slate-600 mb-2">Decided, Referred and Closed stay disabled until the signed PDF is attached.</p>
+    <form hx-post="/desk/counsel/decision/{{ c.id }}/" hx-target="#decision-receipt" hx-encoding="multipart/form-data" class="space-y-2 text-sm">
+      <select name="route" class="w-full border rounded p-2">{% for k, v in routes.items() %}<option value="{{ k }}" {{ 'selected' if tr and tr.recommended_route == k }}>{{ v }}</option>{% endfor %}</select>
+      <textarea name="written_reasons" rows="3" required placeholder="Written reasons (required)" class="w-full border rounded p-2"></textarea>
+      <label class="block">Signed decision letter (PDF)<input type="file" name="signed_pdf" accept="application/pdf" class="block mt-1" @change="hasPdf = $event.target.files.length > 0" data-testid="signed-pdf"></label>
+      <label class="flex items-center gap-2"><input type="checkbox" name="withdrawn" value="1" x-model="withdrawn"> Complaint withdrawn (closes without a letter)</label>
+      <div class="flex flex-wrap gap-2"><button name="target_state" value="DECIDED" :disabled="!hasPdf" class="rounded bg-emerald-700 text-white px-3 py-2 disabled:opacity-40 disabled:cursor-not-allowed" data-testid="btn-decided">Decided</button>
+        <button name="target_state" value="REFERRED_ADT" :disabled="!hasPdf" class="rounded bg-indigo-700 text-white px-3 py-2 disabled:opacity-40 disabled:cursor-not-allowed">Refer to ADT</button>
+        <button name="target_state" value="CLOSED" :disabled="!hasPdf && !withdrawn" class="rounded bg-slate-700 text-white px-3 py-2 disabled:opacity-40 disabled:cursor-not-allowed" data-testid="btn-closed">Closed</button></div></form>
+    <div id="decision-receipt" class="mt-2"></div></div>
+
+  <div class="bg-white border rounded-lg p-3"><h2 class="font-semibold mb-2">Case record <span class="text-xs font-normal text-slate-500">SC-12</span></h2>
+    <p class="text-sm font-medium">Letters</p><ul class="text-sm mb-2">{% for l in d.letters %}<li>{{ l.type_label }} <span class="font-mono">{{ l.verify_code }}</span>{% if l.has_pdf %} <a class="underline" href="/desk/letter/{{ l.id }}/pdf/" target="_blank">PDF</a>{% endif %}</li>{% else %}<li class="text-slate-500">None yet</li>{% endfor %}</ul>
+    <form hx-post="/desk/counsel/certificate/{{ c.id }}/" hx-target="#cert-result"><button class="text-sm border rounded px-3 py-1">Generate s.106B certificate (PDF)</button></form><div id="cert-result"></div>
+    <p class="text-sm font-medium mt-3">Timeline</p><ol class="text-xs border-l-2 pl-3 space-y-0.5">{% for x in d.transitions %}<li>{{ x.at_utc[:16].replace('T',' ') }} {{ x['from'] }} &rarr; <b>{{ x.to }}</b> {{ x.reason }}</li>{% endfor %}</ol>
+    <p class="text-sm font-medium mt-3">Notifications</p><ul class="text-xs">{% for n in d.notifications %}<li>{{ n.channel }} {{ n.template }} &rarr; {{ n.role }}: {{ n.status }}</li>{% else %}<li class="text-slate-500">None</li>{% endfor %}</ul>
+    {% if d.decisions %}<p class="text-sm font-medium mt-3">Decisions</p><ul class="text-xs">{% for x in d.decisions %}<li>{{ x.route }}{% if x.is_override %} (OVERRIDE of {{ x.ai_value }}: {{ x.override_reason }}){% endif %}</li>{% endfor %}</ul>{% endif %}</div>
+</section></div>
+
+<!-- Override modal: a written reason is mandatory -->
+<div x-show="overrideOpen" x-cloak class="fixed inset-0 bg-black/50 flex items-center justify-center p-3 z-50" @keydown.escape.window="overrideOpen=false">
+ <form hx-post="/desk/counsel/override/{{ c.id }}/" hx-target="#action-result" hx-on::after-request="overrideOpen=false" class="bg-white rounded-lg p-4 w-full max-w-md space-y-3" role="dialog" aria-label="Override AI route">
+  <h3 class="font-bold">Override AI suggestion</h3>
+  <select name="route" class="w-full border rounded p-2">{% for k, v in routes.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+  <textarea name="override_reason" required minlength="5" rows="4" placeholder="Written reason (required). Both the AI value and yours are kept." class="w-full border rounded p-2" data-testid="override-reason"></textarea>
+  <div class="flex justify-end gap-2"><button type="button" class="border rounded px-3 py-2" @click="overrideOpen=false">Cancel</button><button class="rounded bg-amber-600 text-white px-3 py-2">Save override</button></div></form></div>
+<!-- TOTP MFA approval modal -->
+<div x-show="approveOpen" x-cloak class="fixed inset-0 bg-black/50 flex items-center justify-center p-3 z-50" @keydown.escape.window="approveOpen=false">
+ <div class="bg-white rounded-lg p-4 w-full max-w-md" role="dialog" aria-label="Approve notice"><h3 class="font-bold mb-2">Approve Notice to Show Cause (s.53(4))</h3>
+  {% if tr and tr.draft_notices %}<p class="text-sm bg-slate-50 border rounded p-2 mb-2">{{ tr.draft_notices[0].subject }}<br><span class="text-slate-600">{{ tr.draft_notices[0].content_summary }}</span></p>{% endif %}
+  <form hx-post="/desk/counsel/approve-notice/{{ c.id }}/" hx-target="#notice-modal-content" class="space-y-3"><label class="block text-sm">Authenticator code (TOTP)<input name="totp_token" inputmode="numeric" maxlength="6" required autocomplete="one-time-code" class="mt-1 w-full border rounded p-3 text-xl tracking-widest" data-testid="totp"></label>
+   <div class="flex justify-end gap-2"><button type="button" class="border rounded px-3 py-2" @click="approveOpen=false">Close</button><button class="rounded bg-indigo-700 text-white px-3 py-2">Approve and issue</button></div></form>
+  <div id="notice-modal-content" class="mt-3"></div></div></div>
+</div>{% endblock %}

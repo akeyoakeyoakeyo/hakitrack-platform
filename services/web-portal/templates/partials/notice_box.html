@@ -1,0 +1,2 @@
+<div role="status" class="rounded-lg border p-3 my-2 {% if kind == 'ok' %}border-emerald-300 bg-emerald-50 text-emerald-900{% elif kind == 'warn' %}border-amber-300 bg-amber-50 text-amber-900{% else %}border-sky-300 bg-sky-50 text-sky-900{% endif %}">
+  {{ text }}{% if refresh %} <a class="underline font-medium" href="javascript:location.reload()">Reload</a>{% endif %}</div>

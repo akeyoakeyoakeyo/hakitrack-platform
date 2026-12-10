@@ -97,7 +97,7 @@ def run(req: TriageRequest, *, now: datetime | None = None) -> TriageResponse:
     missing = []
     if not has_proof:
         missing.append("PROOF_OF_PAYMENT")
-    if not has_instr:
+    if not (has_instr or has_demand):  # SMS template: "fee agreement OR demand letter"
         missing.append("LETTER_OF_ENGAGEMENT_OR_INSTRUCTIONS")
     completeness = {
         "has_proof_of_payment": has_proof,

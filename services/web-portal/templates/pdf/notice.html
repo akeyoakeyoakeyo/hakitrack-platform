@@ -1,0 +1,17 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">{% include "_style.html" %}</head><body>
+<div class="banner">SYNTHETIC DATA - demonstration document, not a real legal notice</div>
+<h1>ADVOCATES COMPLAINTS COMMISSION</h1><div class="sub">Republic of Kenya - Advocates Act, Cap 16</div>
+<table class="meta">
+<tr><td>Our ref:</td><td><b>{{ letter.acc_reference }}</b></td></tr>
+<tr><td>Date:</td><td>{{ issued }}</td></tr>
+<tr><td>To:</td><td>{{ letter.advocate.name }}<br>LSK No. {{ letter.advocate.lsk_no }}{% if letter.advocate.firm %}<br>{{ letter.advocate.firm }}{% endif %}</td></tr>
+</table>
+<div class="subject">Notice to show cause under Section 53(4) of the Advocates Act - {{ letter.subject }}</div>
+<p>{{ letter.body }}</p>
+<p>The complaint concerns an amount of <b>KSh {{ "{:,.2f}".format(letter.amount_kes|float) }}</b>.
+{% if due %}Your written response must reach the Commission by <b>{{ due }}</b> ({{ letter.response_window_days }} days from this notice).{% endif %}
+{% if letter.advocate_portal_link %}Respond online using the one-time link sent to you by SMS and e-mail.{% endif %}</p>
+<p>Failure to respond may result in the Commission proceeding on the material before it, including an order under Section 53(6) where the amount is within the statutory ceiling of KSh 100,000.</p>
+<div class="sig">________________________<br>{{ letter.signed_by }}<br>State Counsel, Advocates Complaints Commission</div>
+<div class="stamp"><img src="{{ qr }}" alt="QR"><div><b>Verify this letter</b><br>Code: {{ letter.verify_code }}<br>{{ verify_url }}<br>Content SHA-256:<br>{{ letter.content_sha256 }}</div></div>
+</body></html>

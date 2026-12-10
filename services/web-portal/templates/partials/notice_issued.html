@@ -1,0 +1,8 @@
+<div class="rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm" data-testid="notice-issued">
+  <p class="font-bold">{{ 'Certificate' if certificate else 'Notice' }} issued &#10004;</p>
+  <p>Verification code: <span class="font-mono font-semibold">{{ letter.verify_code }}</span></p>
+  <p class="break-all text-xs">Content SHA-256: {{ letter.content_sha256 }}</p>
+  {% if pdf_ok %}<p class="mt-1"><a class="underline font-medium" target="_blank" href="/desk/letter/{{ letter.letter_id }}/pdf/">Open PDF</a> &middot; <a class="underline" target="_blank" href="{{ verify_url }}">Public verification link</a></p>
+  {% else %}<p class="mt-1 text-amber-900">&#9888; The notice was issued but the PDF could not be stored. Do not re-approve: contact the registry to regenerate it.</p>{% endif %}
+  {% if letter.advocate_portal_link %}<p class="text-xs mt-1">Advocate was sent a one-time response link by SMS and e-mail.</p>{% endif %}
+  <a class="underline block mt-1" href="javascript:location.reload()">Reload case</a></div>

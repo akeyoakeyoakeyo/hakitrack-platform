@@ -1,0 +1,27 @@
+{% extends "base.html" %}{% block title %}{{ t('upload_title') }}{% endblock %}{% block content %}
+<div class="max-w-md mx-auto" x-data="{files: [], busy: false}">
+  <h1 class="text-xl font-bold mb-2">{{ t('upload_title') }}</h1><p class="text-sm text-slate-500 mb-3">{{ info.tracking_code }}</p>
+  <h2 class="font-semibold">{{ t('missing') }}</h2>
+  <ul class="list-disc pl-5 mb-3">{% for m in info.missing %}<li>{{ missing_label(m) }}</li>{% else %}<li>-</li>{% endfor %}</ul>
+  {% if info.present %}<h2 class="font-semibold">{{ t('already_have') }}</h2>
+  <ul class="list-disc pl-5 mb-3 text-sm">{% for p in info.present %}<li>{{ p.exhibit_no }} - {{ doc_types.get(p.artifact_type, p.artifact_type) }}</li>{% endfor %}</ul>{% endif %}
+  <form id="upload-form" hx-post="/intake/upload-missing/{{ token }}/" hx-target="#upload-response" hx-encoding="multipart/form-data" hx-disabled-elt="find button" class="space-y-3 bg-white border rounded-lg p-3">
+    <div id="picked"></div>
+    <label class="block text-center border-2 border-dashed rounded-lg p-4 min-h-[56px] cursor-pointer"><span class="font-medium text-emerald-800">+ {{ t('add_file') }}</span>
+      <input type="file" id="picker" accept="image/*,application/pdf" capture="environment" class="sr-only" multiple></label>
+    <select name="artifact_types" class="w-full border rounded p-2">{% for k, v in doc_types.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+    <button class="w-full rounded-lg bg-emerald-700 text-white py-3 font-semibold min-h-[48px]">{{ t('upload') }}</button>
+  </form>
+  <div id="upload-response" class="mt-3"></div>
+</div>
+<script src="/static/compress.js"></script>
+<script>
+  // Compress images client-side, then hand the compressed blobs to HTMX's multipart request via a DataTransfer.
+  document.getElementById("picker").addEventListener("change", async e => {
+    const dt = new DataTransfer();
+    for (const f of e.target.files) dt.items.add((await compressImage(f)).file);
+    let input = document.querySelector("#upload-form input[name=files]");
+    if (!input) { input = document.createElement("input"); input.type = "file"; input.name = "files"; input.multiple = true; input.hidden = true; document.getElementById("upload-form").appendChild(input); }
+    input.files = dt.files; document.getElementById("picked").textContent = [...dt.files].map(f => f.name).join(", ");
+  });
+</script>{% endblock %}

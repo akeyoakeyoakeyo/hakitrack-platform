@@ -1,0 +1,15 @@
+{% extends "base.html" %}{% block title %}Respond{% endblock %}{% block content %}
+<div class="max-w-xl mx-auto"><h1 class="text-xl font-bold mb-1">Notice {{ d.acc_reference }}</h1><p class="text-sm text-slate-600 mb-3">For {{ d.advocate_name }}. This link works once.</p>
+ <div class="bg-white border rounded-lg p-3 mb-3 text-sm"><p><b>Complaint:</b> {{ d.category }}{% if d.amount_kes %} - KSh {{ d.amount_kes }}{% endif %}</p><p class="mt-2 whitespace-pre-line">{{ d.allegations }}</p>
+  <p class="mt-2"><b>Respond by:</b> {{ (d.due_at_utc or '')[:10] }}{% if d.overdue %} <b class="text-red-800">(overdue)</b>{% endif %}</p>
+  {% if d.exhibits %}<p class="mt-2"><b>Exhibits relied on:</b> {% for e in d.exhibits %}{{ e.exhibit_no }} ({{ e.artifact_type }}){% if not loop.last %}, {% endif %}{% endfor %}</p>{% endif %}
+  {% if d.notice_verify_code %}<p class="mt-2 text-xs">Notice code {{ d.notice_verify_code }} - <a class="underline" href="/verify/letter/">verify</a></p>{% endif %}</div>
+ <form id="advocate-submit-res" hx-post="/advocate/respond/{{ token }}/" hx-target="#advocate-result" hx-encoding="multipart/form-data" class="bg-white border rounded-lg p-3 space-y-3">
+  <label class="block text-sm">Your written response<textarea name="response_text" required rows="7" class="mt-1 w-full border rounded p-2"></textarea></label>
+  <label class="block text-sm">Supporting files (PDF/PNG/JPEG)<input type="file" name="files" multiple accept="image/*,application/pdf" class="block mt-1"></label>
+  <button class="w-full rounded bg-emerald-700 text-white py-3 font-semibold">Submit response</button></form>
+ <div id="advocate-result" class="mt-3"></div>
+ {% if d.extension_granted_until %}<p class="mt-3 text-sm rounded bg-emerald-50 border p-2">Extension granted until {{ d.extension_granted_until[:10] }}.</p>
+ {% elif d.extension_requested %}<p class="mt-3 text-sm rounded bg-sky-50 border p-2">Extension request pending with the State Counsel.</p>
+ {% else %}<form hx-post="/advocate/extend/{{ token }}/" hx-target="#extend-result" class="mt-4 bg-white border rounded-lg p-3 space-y-2 text-sm"><p class="font-semibold">Need more time?</p>
+  <textarea name="reason" required rows="2" placeholder="Reason for the extension" class="w-full border rounded p-2"></textarea><button class="border rounded px-3 py-2">Request extension</button><div id="extend-result"></div></form>{% endif %}</div>{% endblock %}

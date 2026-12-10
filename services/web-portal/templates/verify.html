@@ -1,0 +1,13 @@
+{% extends "base.html" %}{% block title %}{{ t('verify_title') }}{% endblock %}{% block content %}
+<div class="max-w-md mx-auto"><h1 class="text-xl font-bold mb-3">{{ t('verify_title') }}</h1>
+  {% if result %}<div id="letter-status" data-testid="verify-result" class="rounded-lg border-2 p-4 mb-4 {% if result.valid %}border-emerald-500 bg-emerald-50{% elif result.valid is none %}border-sky-400 bg-sky-50{% else %}border-red-400 bg-red-50{% endif %}">
+    {% if result.valid %}<p class="font-bold text-emerald-900">&#10004; {{ t('verify_ok') }}</p>
+    {% elif result.valid is none %}<p class="font-bold text-sky-900">{{ t('verify_code_only') }}</p>
+    {% else %}<p class="font-bold text-red-900">&#10060; {{ t('verify_bad') }}</p>{% endif %}
+    {% if result.letter_type %}<dl class="mt-2 text-sm"><dt class="inline text-slate-600">{{ t('letter_type') }}:</dt> <dd class="inline">{{ result.letter_type_label }}</dd><br>
+      <dt class="inline text-slate-600">Ref:</dt> <dd class="inline">{{ result.acc_reference }}</dd><br>
+      <dt class="inline text-slate-600">{{ t('issued') }}:</dt> <dd class="inline">{{ (result.issued_at_utc or '')[:10] }}</dd></dl>{% endif %}
+    <p class="text-xs text-slate-500 mt-2">{{ t('no_personal_data') }}</p></div>{% endif %}
+  <form method="get" action="/verify/letter/" class="bg-white border rounded-lg p-3 space-y-3"><label class="block"><span class="text-sm">{{ t('verify_code') }}</span>
+    <input name="code" required class="mt-1 w-full border rounded-lg p-3 uppercase"></label>
+    <button class="w-full rounded-lg bg-emerald-700 text-white py-3 font-semibold min-h-[48px]">{{ t('verify_btn') }}</button></form></div>{% endblock %}

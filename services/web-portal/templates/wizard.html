@@ -1,0 +1,54 @@
+{% extends "base.html" %}{% block title %}{{ t('wiz_title') }}{% endblock %}{% block content %}
+<div class="max-w-md mx-auto" id="wizard-body"
+     x-data="wizard({{ step }}, '{{ lang }}')" x-init="init()"
+     data-msg-consent="{{ t('need_consent') }}" data-msg-required="{{ t('fill_required') }}">
+  <h1 class="text-xl font-bold mb-1">{{ t('wiz_title') }}</h1>
+  <p class="text-sm text-slate-500 mb-3" x-text="'{{ t('wiz_step', n='__N__') }}'.replace('__N__', step)"></p>
+  <div class="flex gap-1 mb-4" aria-hidden="true"><template x-for="n in 6"><div class="h-1.5 flex-1 rounded" :class="n <= step ? 'bg-emerald-600' : 'bg-slate-300'"></div></template></div>
+  <p x-show="error" x-text="error" role="alert" class="rounded bg-red-50 border border-red-300 text-red-900 p-2 mb-3 text-sm" x-cloak></p>
+
+  <section x-show="step === 1"><h2 class="font-semibold mb-2">{{ t('wiz_s1') }}</h2><p class="mb-2">{{ t('pick_lang') }}</p>
+    <label class="flex items-center gap-3 p-3 border rounded-lg bg-white mb-2 min-h-[48px]"><input type="radio" value="en" x-model="f.preferred_lang"> English</label>
+    <label class="flex items-center gap-3 p-3 border rounded-lg bg-white min-h-[48px]"><input type="radio" value="sw" x-model="f.preferred_lang"> Kiswahili</label></section>
+
+  <section x-show="step === 2" x-cloak><h2 class="font-semibold mb-2">{{ t('consent_title') }}</h2>
+    <p class="text-sm bg-white border rounded-lg p-3 mb-3">{{ t('consent_body') }}</p>
+    <label class="flex items-start gap-3 p-3 border rounded-lg bg-white min-h-[48px]"><input class="mt-1 h-5 w-5" type="checkbox" x-model="f.consent" data-testid="consent"> <span>{{ t('consent_check') }}</span></label>
+    <p class="text-xs text-slate-500 mt-2">{{ t('consent_time') }}</p></section>
+
+  <section x-show="step === 3" x-cloak class="space-y-3"><h2 class="font-semibold">{{ t('wiz_s3') }}</h2>
+    {% for name, label, type in [('full_name','your_name','text'),('phone','your_phone','tel'),('national_id','your_id','text'),('email','your_email','email'),('advocate_name','adv_name','text'),('advocate_lsk_no','adv_lsk','text'),('advocate_firm','adv_firm','text')] %}
+    <label class="block"><span class="text-sm">{{ t(label) }}</span><input type="{{ type }}" x-model="f.{{ name }}" {% if name == 'phone' %}inputmode="tel"{% elif name == 'national_id' %}inputmode="numeric"{% endif %} class="mt-1 w-full border rounded-lg p-3 text-base bg-white"></label>
+    {% endfor %}</section>
+
+  <section x-show="step === 4" x-cloak class="space-y-3"><h2 class="font-semibold">{{ t('wiz_s4') }}</h2>
+    <label class="block"><span class="text-sm">{{ t('category') }}</span><select x-model="f.category" class="mt-1 w-full border rounded-lg p-3 bg-white">
+      {% for k, v in categories.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></label>
+    <label class="block"><span class="text-sm">{{ t('amount') }}</span><input inputmode="decimal" x-model="f.amount_kes" class="mt-1 w-full border rounded-lg p-3 bg-white"></label>
+    <label class="block"><span class="text-sm">{{ t('narrative') }}</span><textarea rows="6" x-model="f.narrative" class="mt-1 w-full border rounded-lg p-3 bg-white"></textarea></label></section>
+
+  <section x-show="step === 5" x-cloak><h2 class="font-semibold mb-1">{{ t('wiz_s5') }}</h2><p class="text-sm text-slate-600 mb-3">{{ t('evidence_help') }}</p>
+    <template x-for="(item, i) in files" :key="i"><div class="border rounded-lg bg-white p-3 mb-2">
+      <p class="text-sm font-medium truncate" x-text="item.name"></p><p class="text-xs text-slate-500" x-text="item.note"></p>
+      <select x-model="item.type" class="mt-2 w-full border rounded p-2 text-sm" aria-label="{{ t('doc_type') }}">
+        {% for k, v in doc_types.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select>
+      <button type="button" class="mt-2 text-sm text-red-700 underline" @click="files.splice(i, 1)">{{ t('remove') }}</button></div></template>
+    <label class="block text-center border-2 border-dashed rounded-lg p-4 bg-white min-h-[56px] cursor-pointer">
+      <span class="font-medium text-emerald-800">+ {{ t('add_file') }}</span>
+      <input type="file" accept="image/*,application/pdf" capture="environment" class="sr-only" data-testid="file-input" @change="addFiles($event)" multiple></label></section>
+
+  <section x-show="step === 6" x-cloak><h2 class="font-semibold mb-2">{{ t('wiz_s6') }}</h2><p class="text-sm mb-2">{{ t('review_help') }}</p>
+    <dl class="bg-white border rounded-lg p-3 text-sm space-y-1">
+      <div><dt class="inline text-slate-500">{{ t('your_name') }}:</dt> <dd class="inline" x-text="f.full_name"></dd></div>
+      <div><dt class="inline text-slate-500">{{ t('your_phone') }}:</dt> <dd class="inline" x-text="f.phone"></dd></div>
+      <div><dt class="inline text-slate-500">{{ t('adv_name') }}:</dt> <dd class="inline" x-text="f.advocate_name + ' (' + f.advocate_lsk_no + ')'"></dd></div>
+      <div><dt class="inline text-slate-500">{{ t('amount') }}:</dt> <dd class="inline" x-text="f.amount_kes"></dd></div>
+      <div><dt class="inline text-slate-500">{{ t('wiz_s5') }}:</dt> <dd class="inline" x-text="files.length"></dd></div></dl></section>
+
+  <div class="flex gap-3 mt-5">
+    <button type="button" class="flex-1 border rounded-lg py-3 bg-white font-medium min-h-[48px]" x-show="step > 1" @click="back()">{{ t('back') }}</button>
+    <button type="button" class="flex-1 rounded-lg py-3 bg-emerald-700 text-white font-semibold min-h-[48px]" x-show="step < 6" @click="next()" data-testid="next">{{ t('next') }}</button>
+    <button type="button" class="flex-1 rounded-lg py-3 bg-emerald-700 text-white font-semibold min-h-[48px] disabled:opacity-50" x-show="step === 6" x-cloak :disabled="busy" @click="submit()" data-testid="submit">{{ t('submit') }}</button>
+  </div>
+</div>
+<script src="/static/wizard.js"></script>{% endblock %}

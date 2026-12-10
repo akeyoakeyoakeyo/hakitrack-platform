@@ -1,0 +1,7 @@
+{% extends "base.html" %}{% block title %}{{ t('clerk_queue') }}{% endblock %}{% block content %}
+<h1 class="text-xl font-bold mb-3">{{ t('clerk_queue') }} <span class="text-sm font-normal text-slate-500">SC-06 / SC-07</span></h1>
+<div class="flex gap-2 mb-3 text-sm">
+  {% for label, val in [('All',''),('Submitted','SUBMITTED'),('Awaiting documents','AWAITING_DOCUMENTS')] %}
+  <button class="px-3 py-1.5 rounded-full border {{ 'bg-emerald-700 text-white' if status_filter == val else 'bg-white' }}" hx-get="/desk/clerk/queue/?status={{ val }}" hx-target="#clerk-table">{{ label }}</button>{% endfor %}
+</div>
+<div id="clerk-table">{% include "partials/clerk_table.html" %}</div>{% endblock %}

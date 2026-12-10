@@ -16,10 +16,11 @@ from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand
 from django.db import transaction
 
+from core.services import ensure_pii_vault
 from core.models import (
     AITriageOutput, Advocate, AuditLogEntry, Case, CaseCategory, CaseState, CaseTransition, Complainant,
     EvidenceArtifact, LegalCorpusChunk, LetterType, NoticeAndLetter, OCRAndExtraction, OfficerDecision,
-    PartyTag, Route, StaffProfile, StaffRole, sha256_hex,
+    ArtifactType, PartyTag, Route, StaffProfile, StaffRole, sha256_hex,
 )
 
 DEMO_EMAIL = "counsel@acc.go.ke"
@@ -105,7 +106,7 @@ def tiny_pdf(title: str) -> bytes:
 # Historical synthetic cases. `path` = [(to_state, (y, m, d))...] following the real state order.
 HISTORY = [
     {
-        "tracking": "HKT-DEMO01", "acc_ref": "ACC/2026/C/00311", "complainant": ("Achieng Rose Atieno", "+254700000101", "sw"),
+        "tracking": "HKT-DEMO01", "national_id": "10000001", "acc_ref": "ACC/2026/C/00311", "complainant": ("Achieng Rose Atieno", "+254700000101", "sw"),
         "advocate": ("P.105/5530/09", "Otieno Samuel Odhiambo", "Odhiambo & Co. Advocates"),
         "category": CaseCategory.FAILURE_TO_ACT, "amount": Decimal("45000.00"),
         "narrative": "Synthetic: advocate failed to file a succession cause after receiving the filing fees.",
@@ -115,7 +116,7 @@ HISTORY = [
         "route": Route.SUMMARY_REIMBURSEMENT, "harm": 52, "override": False, "letter": True,
     },
     {
-        "tracking": "HKT-DEMO02", "acc_ref": "ACC/2026/C/00355", "complainant": ("Mutua Daniel Kioko", "+254700000102", "en"),
+        "tracking": "HKT-DEMO02", "national_id": "10000002", "acc_ref": "ACC/2026/C/00355", "complainant": ("Mutua Daniel Kioko", "+254700000102", "en"),
         "advocate": ("P.105/8921/14", "Kamau Peter Mwangi", "Mwangi & Associates Advocates"),
         "category": CaseCategory.FAILURE_TO_ACCOUNT, "amount": Decimal("85000.00"),
         "narrative": "Synthetic: sale-agreement deposit held by advocate, never accounted for.",
@@ -124,7 +125,7 @@ HISTORY = [
         "route": Route.NOTICE_TO_SHOW_CAUSE, "harm": 68, "override": True, "letter": False,
     },
     {
-        "tracking": "HKT-DEMO03", "acc_ref": "ACC/2026/C/00402", "complainant": ("Wambui Grace Muthoni", "+254700000103", "sw"),
+        "tracking": "HKT-DEMO03", "national_id": "10000003", "acc_ref": "ACC/2026/C/00402", "complainant": ("Wambui Grace Muthoni", "+254700000103", "sw"),
         "advocate": ("P.105/8921/14", "Kamau Peter Mwangi", "Mwangi & Associates Advocates"),
         "category": CaseCategory.WITHHOLDING_DOCUMENTS, "amount": Decimal("30000.00"),
         "narrative": "Synthetic: advocate refuses to release title documents pending a disputed fee.",
@@ -162,6 +163,7 @@ class Command(BaseCommand):
             f"Seed complete. Cases: {Case.objects.count()}, corpus chunks: {LegalCorpusChunk.objects.count()}, "
             f"audit chain {'intact' if ok else f'BROKEN at {bad}'}."
         ))
+        self.stdout.write("Demo complainants for USSD/tracker: phone +254700000101..103, national IDs 10000001..10000003")
         self.stdout.write(f"Login: {DEMO_EMAIL} / {DEMO_PASSWORD}  (TOTP secret {DEMO_TOTP_SECRET})")
 
     # -- staff ----------------------------------------------------------------
@@ -178,6 +180,14 @@ class Command(BaseCommand):
             user=user, defaults={"role": StaffRole.STATE_COUNSEL, "totp_secret": DEMO_TOTP_SECRET}
         )
         self.stdout.write(f"Staff: {DEMO_EMAIL} ({StaffRole.STATE_COUNSEL.label})")
+        for email, role, first, last in (("clerk@acc.go.ke", StaffRole.CLERK, "Demo", "Registry Clerk"),
+                                         ("head@acc.go.ke", StaffRole.HEAD_OF_SECTION, "Demo", "Head of Section")):
+            extra, _ = User.objects.get_or_create(username=email, defaults={"email": email})
+            extra.email, extra.first_name, extra.last_name, extra.is_staff = email, first, last, True
+            extra.set_password(DEMO_PASSWORD)
+            extra.save()
+            StaffProfile.objects.update_or_create(user=extra, defaults={"role": role, "totp_secret": DEMO_TOTP_SECRET})
+            self.stdout.write(f"Staff: {email} ({role.label})")
         return user
 
     # -- corpus ---------------------------------------------------------------
@@ -195,7 +205,8 @@ class Command(BaseCommand):
         name, phone, lang = spec["complainant"]
         first_ts = utc(*spec["path"][0][1])
         complainant = Complainant.objects.create(
-            full_name=name, phone_e164=phone, preferred_lang=lang, consent_at_utc=first_ts - timedelta(minutes=5)
+            full_name=name, phone_e164=phone, preferred_lang=lang, consent_at_utc=first_ts - timedelta(minutes=5),
+            national_id_hash=Complainant.hash_national_id(spec["national_id"]),
         )
         lsk, adv_name, firm = spec["advocate"]
         advocate, _ = Advocate.objects.get_or_create(
@@ -217,8 +228,10 @@ class Command(BaseCommand):
             created_at_utc=first_ts - timedelta(hours=1),
         )
 
+        ensure_pii_vault(case, national_id=spec["national_id"])
+
         # Evidence + extraction (clerk-confirmed) so registration is consistent with the guard.
-        artifact = EvidenceArtifact(case=case, party_tag=PartyTag.COMPLAINANT, description="M-Pesa statement (synthetic)")
+        artifact = EvidenceArtifact(case=case, party_tag=PartyTag.COMPLAINANT, artifact_type=ArtifactType.MPESA_STATEMENT, description="M-Pesa statement (synthetic)")
         artifact.file.save(f"{case.tracking_code}_mpesa.pdf", ContentFile(tiny_pdf(f"M-Pesa statement {case.tracking_code}")), save=False)
         artifact.mime_type = "application/pdf"
         artifact.uploaded_at_utc = first_ts

@@ -1,0 +1,8 @@
+<div class="overflow-x-auto bg-white border rounded-lg"><table class="w-full text-sm">
+<thead class="bg-slate-100 text-left"><tr><th class="p-2">Reference</th><th>Advocate</th><th>Category</th><th>Amount</th><th>Urgency</th><th>State</th><th>Ageing</th><th></th></tr></thead><tbody>
+{% for r in rows %}<tr class="border-t {{ 'bg-red-50' if r.overdue }}"><td class="p-2 font-mono">{{ r.acc_reference or r.tracking_code }}</td><td>{{ r.advocate }}{% if r.repeat_respondent %} <span class="px-1.5 rounded bg-orange-100 text-orange-800 text-xs">repeat</span>{% endif %}</td>
+<td>{{ r.category_label }}</td><td>{{ r.amount_kes or '-' }}</td>
+<td>{% if r.urgency_tier %}<span class="px-2 py-0.5 rounded {{ {'CRITICAL':'bg-red-200 text-red-900','HIGH':'bg-orange-200 text-orange-900','MEDIUM':'bg-yellow-100 text-yellow-900','LOW':'bg-slate-100'}[r.urgency_tier] }}">{{ r.urgency_tier }}</span>{% elif r.requires_manual_assessment %}<span class="px-2 py-0.5 rounded bg-slate-200">manual</span>{% else %}-{% endif %}</td>
+<td>{{ r.state_label }}{% if r.overdue %} <b class="text-red-800">&#9888; OVERDUE</b>{% endif %}</td><td>{{ r.age_days }}d</td>
+<td class="p-2"><a class="underline text-emerald-800" href="/desk/counsel/case/{{ r.id }}/">Open</a></td></tr>
+{% else %}<tr><td class="p-4 text-slate-500" colspan="8">No cases in this view.</td></tr>{% endfor %}</tbody></table></div>
